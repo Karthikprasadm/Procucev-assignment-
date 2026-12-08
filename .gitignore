@@ -8,13 +8,20 @@ venv/
 voices/
 
 # Node / Frontend
+node_modules/
 frontend/node_modules/
 frontend/dist/
 backend/static/
 
 # Environment & IDE
 .env
+.env.local
+.env.*.local
+.neon
 .vscode/
 .idea/
 .DS_Store
 *.docx
+.neon
+node_modules/
+.env.local
