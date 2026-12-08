@@ -68,5 +68,6 @@ if __name__ == "__main__":
     # Warm up Whisper in background so port 7860 binds immediately for HF Spaces
     threading.Thread(target=_warmup_stt, daemon=True).start()
     asgi_app = _build_app()
-    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or 7860)
+    default_port = 7861 if "spaces" in sys.modules else 7860
+    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or default_port)
     uvicorn.run(asgi_app, host="0.0.0.0", port=port)
