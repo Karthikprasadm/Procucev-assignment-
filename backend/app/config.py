@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "PolyglotSTT — Real-Time Multilingual Transcription"
+    app_name: str = "HONU — Real-Time Multilingual Transcription"
     database_url: str = "sqlite:///./transcriptions.db"
     whisper_model_size: str = "small"
     whisper_device: str = "cpu"

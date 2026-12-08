@@ -438,7 +438,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "polyglot-transcripts.txt";
+    a.download = "honu-transcripts.txt";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -486,7 +486,7 @@ export default function App() {
           <span className="brand-mark">
             <AudioWaveform size={22} />
           </span>
-          <h1 className="brand-name">PolyglotSTT</h1>
+          <h1 className="brand-name">HONU</h1>
           <span className="brand-divider">|</span>
           <span className="brand-sub">Real-Time Speech-to-Text Studio</span>
         </div>
@@ -608,7 +608,7 @@ export default function App() {
         <section className="panel">
           <div className="retro-hw-strip">
             <div>
-              <div className="panel-kicker">POLYGLOTSTT // POLYGLOT-01</div>
+              <div className="panel-kicker">HONU // HONU-01</div>
               <div style={{ fontSize: 10, fontFamily: "JetBrains Mono, monospace", color: "var(--text-muted)" }}>
                 REAL-TIME SPEECH-TO-TEXT STUDIO
               </div>
@@ -796,7 +796,7 @@ export default function App() {
           </div>
 
           <div className="retro-bottom-spec">
-            <span>POLYGLOTSTT V1.0 &bull; STEREO 16-BIT 16KHZ</span>
+            <span>HONU V1.0 &bull; STEREO 16-BIT 16KHZ</span>
             <span>CONNECTED</span>
           </div>
         </section>
@@ -1071,7 +1071,7 @@ export default function App() {
           </div>
 
           <div className="retro-bottom-spec">
-            <span>POLYGLOTSTT V1.0 &bull; STEREO 16-BIT 16KHZ</span>
+            <span>HONU V1.0 &bull; STEREO 16-BIT 16KHZ</span>
             <span>CONNECTED</span>
           </div>
         </section>

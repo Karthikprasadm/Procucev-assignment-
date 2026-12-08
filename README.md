@@ -1,4 +1,4 @@
-# PolyglotSTT — Real-Time Multilingual Speech-to-Text
+# HONU — Real-Time Multilingual Speech-to-Text
 
 A full-stack real-time multilingual Speech-to-Text web application built with **FastAPI**, **faster-whisper** (self-hosted open-source Whisper int8 + Silero VAD), **WebSockets**, **PostgreSQL**, and **React (TypeScript + Vite)**.
 
