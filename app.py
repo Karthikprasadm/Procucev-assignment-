@@ -10,9 +10,11 @@ if str(BACKEND_DIR) not in sys.path:
 
 import uvicorn  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from sqlalchemy import inspect, text  # noqa: E402
+from app.config import get_settings  # noqa: E402
 from app.database import Base, engine  # noqa: E402
-from app.main import app as fastapi_app  # noqa: E402
+from app.routers import transcriptions, tts, ws  # noqa: E402
 from app.stt_service import stt_service  # noqa: E402
 
 
@@ -29,7 +31,35 @@ def _init_db() -> None:
             )
 
 
+def _create_api_app() -> FastAPI:
+    settings = get_settings()
+    api_app = FastAPI(title=settings.app_name, version="1.0.0")
+    origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    resolved_origins = origins or ["*"]
+    api_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_origins,
+        allow_credentials="*" not in resolved_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    api_app.include_router(transcriptions.router)
+    api_app.include_router(tts.router)
+    api_app.include_router(ws.router)
+
+    @api_app.get("/api/health")
+    def health_check() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "model": settings.whisper_model_size,
+            "database": "postgresql" if "postgres" in settings.database_url else "sqlite",
+        }
+
+    return api_app
+
+
 def _build_app():
+    api_app = _create_api_app()
     try:
         import gradio as gr  # type: ignore
         import spaces  # type: ignore
@@ -48,12 +78,12 @@ def _build_app():
 
         async def asgi_router(scope, receive, send):
             if scope["type"] != "lifespan" and scope.get("path", "").startswith(("/api/", "/ws/")):
-                return await fastapi_app(scope, receive, send)
+                return await api_app(scope, receive, send)
             return await gradio_app(scope, receive, send)
 
         return asgi_router
     except ImportError:
-        return fastapi_app
+        return api_app
 
 
 def _warmup_stt() -> None:
@@ -65,9 +95,7 @@ def _warmup_stt() -> None:
 
 if __name__ == "__main__":
     _init_db()
-    # Warm up Whisper in background so port 7860 binds immediately for HF Spaces
     threading.Thread(target=_warmup_stt, daemon=True).start()
     asgi_app = _build_app()
-    default_port = 7861 if "spaces" in sys.modules else 7860
-    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or default_port)
+    port = int(os.environ.get("PORT", 7860))
     uvicorn.run(asgi_app, host="0.0.0.0", port=port)
