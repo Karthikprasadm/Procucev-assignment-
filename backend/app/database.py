@@ -6,14 +6,22 @@ from app.config import get_settings
 
 settings = get_settings()
 
+_raw_url = settings.database_url
+if _raw_url.startswith("postgres://"):
+    _database_url = _raw_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif _raw_url.startswith("postgresql://"):
+    _database_url = _raw_url.replace("postgresql://", "postgresql+psycopg://", 1)
+else:
+    _database_url = _raw_url
+
 connect_args = (
     {"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
+    if _database_url.startswith("sqlite")
     else {}
 )
 
 engine = create_engine(
-    settings.database_url,
+    _database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
 )
