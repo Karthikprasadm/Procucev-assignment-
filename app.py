@@ -8,6 +8,15 @@ BACKEND_DIR = ROOT_DIR / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+try:
+    import spaces  # type: ignore
+
+    @spaces.GPU
+    def _zerogpu_health() -> str:
+        return "ok"
+except ImportError:
+    pass
+
 import uvicorn  # noqa: E402
 from app.stt_service import stt_service  # noqa: E402
 
