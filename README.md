@@ -1,3 +1,13 @@
+---
+title: HONU — Multilingual Voice Studio
+emoji: 🎙️
+colorFrom: gray
+colorTo: indigo
+sdk: gradio
+app_file: app.py
+app_port: 7860
+---
+
 # HONU — Real-Time Multilingual Speech-to-Text
 
 A full-stack real-time multilingual Speech-to-Text web application built with **FastAPI**, **faster-whisper** (self-hosted open-source Whisper int8 + Silero VAD), **WebSockets**, **PostgreSQL**, and **React (TypeScript + Vite)**.
