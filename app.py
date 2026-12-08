@@ -10,8 +10,23 @@ if str(BACKEND_DIR) not in sys.path:
 
 import uvicorn  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
+from sqlalchemy import inspect, text  # noqa: E402
+from app.database import Base, engine  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
 from app.stt_service import stt_service  # noqa: E402
+
+
+def _init_db() -> None:
+    Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    cols = {col["name"] for col in inspector.get_columns("transcriptions")}
+    if "is_bookmarked" not in cols:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE transcriptions ADD COLUMN is_bookmarked BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            )
 
 
 def _build_app():
@@ -32,7 +47,7 @@ def _build_app():
         gradio_app = gr.mount_gradio_app(FastAPI(), demo, path="/")
 
         async def asgi_router(scope, receive, send):
-            if scope["type"] == "lifespan" or scope.get("path", "").startswith(("/api/", "/ws/")):
+            if scope["type"] != "lifespan" and scope.get("path", "").startswith(("/api/", "/ws/")):
                 return await fastapi_app(scope, receive, send)
             return await gradio_app(scope, receive, send)
 
@@ -49,6 +64,7 @@ def _warmup_stt() -> None:
 
 
 if __name__ == "__main__":
+    _init_db()
     # Warm up Whisper in background so port 7860 binds immediately for HF Spaces
     threading.Thread(target=_warmup_stt, daemon=True).start()
     asgi_app = _build_app()
