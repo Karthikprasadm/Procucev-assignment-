@@ -28,7 +28,14 @@ def _build_app():
             out = gr.Textbox(label="Runtime")
             btn.click(_gpu_status, outputs=out)
 
-        return gr.mount_gradio_app(fastapi_app, demo, path="/")
+        gradio_app = gr.mount_gradio_app(fastapi_app, demo, path="/")
+
+        async def asgi_router(scope, receive, send):
+            if scope.get("path", "").startswith(("/api/", "/ws/")):
+                return await fastapi_app(scope, receive, send)
+            return await gradio_app(scope, receive, send)
+
+        return asgi_router
     except ImportError:
         return fastapi_app
 
