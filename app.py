@@ -9,6 +9,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import uvicorn  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
 from app.stt_service import stt_service  # noqa: E402
 
@@ -28,10 +29,10 @@ def _build_app():
             out = gr.Textbox(label="Runtime")
             btn.click(_gpu_status, outputs=out)
 
-        gradio_app = gr.mount_gradio_app(fastapi_app, demo, path="/")
+        gradio_app = gr.mount_gradio_app(FastAPI(), demo, path="/")
 
         async def asgi_router(scope, receive, send):
-            if scope.get("path", "").startswith(("/api/", "/ws/")):
+            if scope["type"] == "lifespan" or scope.get("path", "").startswith(("/api/", "/ws/")):
                 return await fastapi_app(scope, receive, send)
             return await gradio_app(scope, receive, send)
 
