@@ -28,7 +28,7 @@ def _build_app():
             out = gr.Textbox(label="Runtime")
             btn.click(_gpu_status, outputs=out)
 
-        return gr.mount_gradio_app(fastapi_app, demo, path="/")
+        return gr.mount_gradio_app(fastapi_app, demo, path="/studio")
     except ImportError:
         return fastapi_app
 
