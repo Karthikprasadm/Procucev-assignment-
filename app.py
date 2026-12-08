@@ -40,10 +40,9 @@ def _warmup_stt() -> None:
         pass
 
 
-app = _build_app()
-
 if __name__ == "__main__":
     # Warm up Whisper in background so port 7860 binds immediately for HF Spaces
     threading.Thread(target=_warmup_stt, daemon=True).start()
+    asgi_app = _build_app()
     port = int(os.environ.get("PORT", 7860))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(asgi_app, host="0.0.0.0", port=port)
