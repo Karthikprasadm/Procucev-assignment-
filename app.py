@@ -8,7 +8,6 @@ BACKEND_DIR = ROOT_DIR / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-import uvicorn  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from sqlalchemy import inspect, text  # noqa: E402
@@ -34,15 +33,6 @@ def _init_db() -> None:
 def _create_api_app() -> FastAPI:
     settings = get_settings()
     api_app = FastAPI(title=settings.app_name, version="1.0.0")
-    origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-    resolved_origins = origins or ["*"]
-    api_app.add_middleware(
-        CORSMiddleware,
-        allow_origins=resolved_origins,
-        allow_credentials="*" not in resolved_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
     api_app.include_router(transcriptions.router)
     api_app.include_router(tts.router)
     api_app.include_router(ws.router)
@@ -58,8 +48,17 @@ def _create_api_app() -> FastAPI:
     return api_app
 
 
-def _build_app():
-    api_app = _create_api_app()
+def _warmup_stt() -> None:
+    try:
+        stt_service.get_model()
+    except Exception:
+        pass
+
+
+if __name__ == "__main__":
+    _init_db()
+    threading.Thread(target=_warmup_stt, daemon=True).start()
+
     try:
         import gradio as gr  # type: ignore
         import spaces  # type: ignore
@@ -74,28 +73,26 @@ def _build_app():
             out = gr.Textbox(label="Runtime")
             btn.click(_gpu_status, outputs=out)
 
-        gradio_app = gr.mount_gradio_app(FastAPI(), demo, path="/")
+        demo.launch(server_name="0.0.0.0", prevent_thread_lock=True)
 
-        async def asgi_router(scope, receive, send):
-            if scope["type"] != "lifespan" and scope.get("path", "").startswith(("/api/", "/ws/")):
-                return await api_app(scope, receive, send)
-            return await gradio_app(scope, receive, send)
+        settings = get_settings()
+        origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+        resolved_origins = origins or ["*"]
+        demo.app.add_middleware(
+            CORSMiddleware,
+            allow_origins=resolved_origins,
+            allow_credentials="*" not in resolved_origins,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+        api_app = _create_api_app()
+        # Prepend API & WebSocket routes ahead of Gradio's catch-all route
+        demo.app.router.routes = api_app.router.routes + demo.app.router.routes
 
-        return asgi_router
+        threading.Event().wait()
     except ImportError:
-        return api_app
+        import uvicorn
 
-
-def _warmup_stt() -> None:
-    try:
-        stt_service.get_model()
-    except Exception:
-        pass
-
-
-if __name__ == "__main__":
-    _init_db()
-    threading.Thread(target=_warmup_stt, daemon=True).start()
-    asgi_app = _build_app()
-    port = int(os.environ.get("PORT", 7860))
-    uvicorn.run(asgi_app, host="0.0.0.0", port=port)
+        api_app = _create_api_app()
+        port = int(os.environ.get("PORT", 7860))
+        uvicorn.run(api_app, host="0.0.0.0", port=port)
