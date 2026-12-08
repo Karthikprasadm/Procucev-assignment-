@@ -9,7 +9,6 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from fastapi import FastAPI  # noqa: E402
-from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from sqlalchemy import inspect, text  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import Base, engine  # noqa: E402
@@ -73,18 +72,8 @@ if __name__ == "__main__":
             out = gr.Textbox(label="Runtime")
             btn.click(_gpu_status, outputs=out)
 
-        demo.launch(server_name="0.0.0.0", prevent_thread_lock=True)
+        demo.launch(server_name="0.0.0.0", ssr_mode=False, prevent_thread_lock=True)
 
-        settings = get_settings()
-        origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-        resolved_origins = origins or ["*"]
-        demo.app.add_middleware(
-            CORSMiddleware,
-            allow_origins=resolved_origins,
-            allow_credentials="*" not in resolved_origins,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
         api_app = _create_api_app()
         # Prepend API & WebSocket routes ahead of Gradio's catch-all route
         demo.app.router.routes = api_app.router.routes + demo.app.router.routes
