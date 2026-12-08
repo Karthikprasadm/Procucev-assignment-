@@ -26,7 +26,7 @@ export interface TranscriptionUpdatePayload {
   is_bookmarked?: boolean;
 }
 
-const API_BASE = "";
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 export async function fetchTranscriptions(
   search?: string,
@@ -78,6 +78,14 @@ export async function deleteTranscription(id: number): Promise<void> {
 }
 
 export function buildWsUrl(language: string): string {
+  const configuredWs = (import.meta.env.VITE_WS_URL || "").replace(/\/$/, "");
+  if (configuredWs) {
+    return `${configuredWs}/ws/transcribe?language=${encodeURIComponent(language)}`;
+  }
+  if (API_BASE) {
+    const wsBase = API_BASE.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+    return `${wsBase}/ws/transcribe?language=${encodeURIComponent(language)}`;
+  }
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}/ws/transcribe?language=${encodeURIComponent(language)}`;
 }
