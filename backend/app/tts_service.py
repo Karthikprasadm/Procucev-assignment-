@@ -27,15 +27,21 @@ class TTSService:
             return "hi-IN-SwaraNeural"
         return "en-IN-NeerjaNeural"
 
+    async def _collect_edge_audio(self, text: str, voice: str) -> bytes:
+        comm = edge_tts.Communicate(text, voice)
+        chunks: list[bytes] = []
+        async for msg in comm.stream():
+            if msg.get("type") == "audio" and msg.get("data"):
+                chunks.append(msg["data"])
+        return b"".join(chunks)
+
     async def synthesize_speech_async(self, text: str, language: str = "auto") -> tuple[bytes, str]:
         voice = self.pick_neural_voice(text, language)
         try:
-            comm = edge_tts.Communicate(text, voice)
-            chunks: list[bytes] = []
-            async for msg in comm.stream():
-                if msg.get("type") == "audio" and msg.get("data"):
-                    chunks.append(msg["data"])
-            audio_bytes = b"".join(chunks)
+            audio_bytes = await asyncio.wait_for(
+                self._collect_edge_audio(text, voice),
+                timeout=10.0,
+            )
             if audio_bytes:
                 return audio_bytes, "audio/mpeg"
         except Exception as exc:

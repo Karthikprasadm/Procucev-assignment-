@@ -15,10 +15,19 @@ def test_tts_voice_selection():
 
 
 def test_tts_endpoint_and_validation(monkeypatch):
-    async def fake_neural(text: str, language: str = "auto") -> tuple[bytes, str]:
-        return b"ID3fakemp3", "audio/mpeg"
+    import edge_tts
 
-    monkeypatch.setattr(tts_service, "synthesize_speech_async", fake_neural)
+    class FakeCommunicate:
+        def __init__(self, text: str, voice: str):
+            self.text = text
+            self.voice = voice
+
+        async def stream(self):
+            yield {"type": "audio", "data": b"ID3fake"}
+            yield {"type": "WordBoundary", "data": None}
+            yield {"type": "audio", "data": b"mp3"}
+
+    monkeypatch.setattr(edge_tts, "Communicate", FakeCommunicate)
 
     with TestClient(app) as client:
         ok_res = client.post(
@@ -46,3 +55,31 @@ def test_tts_endpoint_and_validation(monkeypatch):
             json={"text": "a" * 5001, "language": "en"},
         )
         assert too_long.status_code == 422
+
+
+def test_tts_falls_back_to_piper_on_edge_failure(monkeypatch):
+    import edge_tts
+
+    class FailingCommunicate:
+        def __init__(self, text: str, voice: str):
+            pass
+
+        async def stream(self):
+            raise RuntimeError("edge unreachable")
+            yield
+
+    monkeypatch.setattr(edge_tts, "Communicate", FailingCommunicate)
+    monkeypatch.setattr(
+        tts_service,
+        "synthesize_wav",
+        lambda text, language="auto": b"RIFFfakewav",
+    )
+
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/tts",
+            json={"text": "Fallback test", "language": "en"},
+        )
+        assert res.status_code == 200
+        assert res.headers["content-type"] == "audio/wav"
+        assert res.content == b"RIFFfakewav"
