@@ -83,6 +83,9 @@ def test_websocket_transcribe_flow(monkeypatch):
             assert connected["type"] == "status"
             assert connected["message"] == "connected"
 
+            # Non-object JSON frames should be ignored without tearing down the socket
+            ws.send_text("[]")
+
             # Send 2.0s of audio -> triggers partial transcript
             ws.send_bytes(_pcm16_tone(2.0))
             partial = ws.receive_json()
