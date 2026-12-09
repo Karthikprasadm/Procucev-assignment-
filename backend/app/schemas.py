@@ -8,7 +8,7 @@ def _strip_if_str(value: object) -> object:
 
 class TranscriptionCreate(BaseModel):
     title: str = Field(default="Untitled Recording", min_length=1, max_length=200)
-    text: str = Field(..., min_length=1)
+    text: str = Field(..., min_length=1, max_length=50000)
     language: str = Field(default="auto", max_length=32)
     detected_language: str | None = Field(default=None, max_length=32)
     duration_seconds: float = Field(default=0.0, ge=0.0)
@@ -22,7 +22,7 @@ class TranscriptionCreate(BaseModel):
 
 class TranscriptionUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    text: str | None = Field(default=None, min_length=1)
+    text: str | None = Field(default=None, min_length=1, max_length=50000)
     language: str | None = Field(default=None, max_length=32)
     is_bookmarked: bool | None = None
 

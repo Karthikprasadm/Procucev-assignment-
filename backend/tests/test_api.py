@@ -107,6 +107,12 @@ def test_rejects_whitespace_only_title_and_text(client: TestClient):
     )
     assert patch_blank.status_code == 422
 
+    too_long = client.post(
+        "/api/transcriptions",
+        json={"title": "Too Long", "text": "a" * 50001},
+    )
+    assert too_long.status_code == 422
+
 
 def test_hinglish_and_bookmarks_filters(client: TestClient):
     t1 = client.post(
