@@ -28,6 +28,9 @@
   --knob-needle: #333842;
   --sec-btn-bg: linear-gradient(180deg, #f7f8fa 0%, #e7e9ee 100%);
   --sec-btn-hover: linear-gradient(180deg, #ffffff 0%, #eceef2 100%);
+  --emerald: #059669;
+  --sky: #0284c7;
+  --danger: #dc2626;
   --danger-soft: rgba(255, 85, 0, 0.14);
 }
 
@@ -60,6 +63,9 @@
   --knob-needle: #f59e0b;
   --sec-btn-bg: linear-gradient(180deg, #2a2e38 0%, #21252d 100%);
   --sec-btn-hover: linear-gradient(180deg, #333844 0%, #282c36 100%);
+  --emerald: #34d399;
+  --sky: #38bdf8;
+  --danger: #f87171;
   --danger-soft: rgba(255, 85, 0, 0.16);
 }
 
