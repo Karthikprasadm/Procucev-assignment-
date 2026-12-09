@@ -136,6 +136,7 @@ export default function App() {
   const [editTitle, setEditTitle] = useState("");
   const [editText, setEditText] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [activePopover, setActivePopover] = useState<"settings" | "notifications" | "login" | null>(null);
@@ -350,11 +351,16 @@ export default function App() {
   };
 
   const handleDelete = async (id: number) => {
+    if (deletingId === id) return;
+    setErrorMsg(null);
+    setDeletingId(id);
     try {
       await deleteTranscription(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -1039,6 +1045,7 @@ export default function App() {
                           <button
                             className="btn btn-secondary btn-icon"
                             onClick={() => handleDelete(item.id)}
+                            disabled={deletingId === item.id}
                             title="Delete"
                           >
                             <Trash2 size={14} color="var(--danger)" />

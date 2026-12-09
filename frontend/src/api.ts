@@ -74,6 +74,7 @@ export async function deleteTranscription(id: number): Promise<void> {
   const res = await fetch(`${API_BASE}/api/transcriptions/${id}`, {
     method: "DELETE",
   });
+  if (res.status === 404) return;
   if (!res.ok) throw new Error("Failed to delete transcription");
 }
 
