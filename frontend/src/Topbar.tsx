@@ -1,7 +1,6 @@
-import type { FormEvent } from "react";
-import { AudioWaveform, Bell, Moon, Settings, Sun, User, X } from "lucide-react";
+import { AudioWaveform, Bell, Moon, Settings, Sun, X } from "lucide-react";
 
-export type TopbarPopover = "settings" | "notifications" | "login" | null;
+export type TopbarPopover = "settings" | "notifications" | null;
 
 interface TopbarProps {
   isRecording: boolean;
@@ -12,11 +11,6 @@ interface TopbarProps {
   onTogglePopover: (target: Exclude<TopbarPopover, null>) => void;
   onClosePopover: () => void;
   itemCount: number;
-  userName: string;
-  loginDraft: string;
-  onLoginDraftChange: (value: string) => void;
-  onLoginSubmit: (e: FormEvent) => void;
-  onSignOut: () => void;
 }
 
 export function Topbar({
@@ -28,11 +22,6 @@ export function Topbar({
   onTogglePopover,
   onClosePopover,
   itemCount,
-  userName,
-  loginDraft,
-  onLoginDraftChange,
-  onLoginSubmit,
-  onSignOut,
 }: TopbarProps) {
   return (
     <>
@@ -79,14 +68,6 @@ export function Topbar({
           >
             <Bell size={15} />
           </button>
-          <button
-            className="avatar-btn"
-            onClick={() => onTogglePopover("login")}
-            title={userName ? `Signed in as ${userName}` : "Login"}
-          >
-            <User size={14} />
-            {userName ? userName.slice(0, 2).toUpperCase() : "Login"}
-          </button>
         </div>
       </header>
 
@@ -118,34 +99,6 @@ export function Topbar({
               : "No new notifications. Start recording to create your first transcript."}
           </p>
         </div>
-      )}
-
-      {activePopover === "login" && (
-        <form onSubmit={onLoginSubmit} className="header-popover">
-          <div className="panel-head" style={{ marginBottom: 8 }}>
-            <h3 className="panel-title">{userName ? `Account (${userName})` : "Sign In"}</h3>
-            <button type="button" className="btn btn-secondary btn-icon" onClick={onClosePopover}>
-              <X size={14} />
-            </button>
-          </div>
-          <div className="controls-row" style={{ marginBottom: 0 }}>
-            <input
-              className="input"
-              style={{ flex: 1 }}
-              placeholder="Enter display name..."
-              value={loginDraft}
-              onChange={(e) => onLoginDraftChange(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary">
-              {userName ? "Switch User" : "Login"}
-            </button>
-            {userName && (
-              <button type="button" className="btn btn-secondary" onClick={onSignOut}>
-                Sign out
-              </button>
-            )}
-          </div>
-        </form>
       )}
     </>
   );

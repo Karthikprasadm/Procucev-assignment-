@@ -191,28 +191,6 @@ body {
   background: currentColor;
 }
 
-.avatar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-elevated);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out);
-}
-
-.avatar-btn:active {
-  transform: translateY(1px) scale(0.985);
-}
-
 /* Main Hardware Chassis Grid */
 .studio-grid {
   display: grid;
@@ -513,10 +491,6 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .avatar-btn:hover {
-    background: var(--surface-hover);
-  }
-
   .btn-primary:hover:not(:disabled) {
     background: var(--primary-hover);
   }
@@ -899,7 +873,6 @@ body {
 
   .wave-bar,
   .btn,
-  .avatar-btn,
   .manual-drawer,
   .header-popover {
     transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;

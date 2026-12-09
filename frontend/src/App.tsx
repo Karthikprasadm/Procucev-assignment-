@@ -119,8 +119,6 @@ export default function App() {
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [activePopover, setActivePopover] = useState<TopbarPopover>(null);
-  const [userName, setUserName] = useState<string>(() => localStorage.getItem("polyglot_user") || "");
-  const [loginDraft, setLoginDraft] = useState("");
   const [gainDial, setGainDial] = useState(60);
   const [sensDial, setSensDial] = useState(15);
 
@@ -443,16 +441,6 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = loginDraft.trim();
-    if (!cleaned) return;
-    setUserName(cleaned);
-    localStorage.setItem("polyglot_user", cleaned);
-    setLoginDraft("");
-    setActivePopover(null);
-  };
-
   const handleDialTick = useCallback(() => {
     playDialTick(tickCtxRef);
   }, []);
@@ -490,15 +478,6 @@ export default function App() {
         onTogglePopover={(target) => setActivePopover((p) => (p === target ? null : target))}
         onClosePopover={() => setActivePopover(null)}
         itemCount={items.length}
-        userName={userName}
-        loginDraft={loginDraft}
-        onLoginDraftChange={setLoginDraft}
-        onLoginSubmit={handleLoginSubmit}
-        onSignOut={() => {
-          setUserName("");
-          localStorage.removeItem("polyglot_user");
-          setActivePopover(null);
-        }}
       />
 
       {errorMsg && <div className="error-banner">{errorMsg}</div>}
