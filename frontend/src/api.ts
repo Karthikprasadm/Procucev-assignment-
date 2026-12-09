@@ -30,7 +30,8 @@ const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 export async function fetchTranscriptions(
   search?: string,
-  filterTab?: string
+  filterTab?: string,
+  signal?: AbortSignal
 ): Promise<Transcription[]> {
   const params = new URLSearchParams();
   if (search?.trim()) params.set("search", search.trim());
@@ -40,7 +41,7 @@ export async function fetchTranscriptions(
     params.set("language", filterTab);
   }
   const query = params.toString() ? `?${params.toString()}` : "";
-  const res = await fetch(`${API_BASE}/api/transcriptions${query}`);
+  const res = await fetch(`${API_BASE}/api/transcriptions${query}`, { signal });
   if (!res.ok) throw new Error("Failed to fetch transcriptions");
   return res.json();
 }

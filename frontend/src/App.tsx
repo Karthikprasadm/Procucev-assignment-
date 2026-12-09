@@ -156,23 +156,38 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
+  const listAbortRef = useRef<AbortController | null>(null);
   const tickCtxRef = useRef<AudioContext | null>(null);
 
   const loadTranscriptions = useCallback(async () => {
+    listAbortRef.current?.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
     setLoadingList(true);
     try {
-      const data = await fetchTranscriptions(searchQuery, filterLang);
-      setItems(data);
+      const data = await fetchTranscriptions(searchQuery, filterLang, controller.signal);
+      if (!controller.signal.aborted) {
+        setItems(data);
+        setHasLoadedOnce(true);
+      }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setErrorMsg(err instanceof Error ? err.message : "Failed to load history");
-    } finally {
-      setLoadingList(false);
       setHasLoadedOnce(true);
+    } finally {
+      if (listAbortRef.current === controller) {
+        setLoadingList(false);
+      }
     }
   }, [searchQuery, filterLang]);
 
   useEffect(() => {
     loadTranscriptions();
+    return () => {
+      listAbortRef.current?.abort();
+    };
   }, [loadTranscriptions]);
 
   useEffect(() => {
