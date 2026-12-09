@@ -148,3 +148,34 @@ def test_hinglish_and_bookmarks_filters(client: TestClient):
     assert len(bm_res_after.json()) == 2
 
 
+def test_concurrent_delete_during_patch_returns_404(client: TestClient, monkeypatch):
+    from sqlalchemy.exc import InvalidRequestError
+    from sqlalchemy.orm import Session
+    from sqlalchemy.orm.exc import StaleDataError
+
+    created = client.post(
+        "/api/transcriptions",
+        json={"title": "Race Test", "text": "Testing race", "language": "en"},
+    ).json()
+    tid = created["id"]
+
+    def raise_refresh(*args, **kwargs):
+        raise InvalidRequestError("Could not refresh instance")
+
+    monkeypatch.setattr(Session, "refresh", raise_refresh)
+    patch_res = client.patch(f"/api/transcriptions/{tid}", json={"is_bookmarked": True})
+    assert patch_res.status_code == 404
+
+    monkeypatch.undo()
+
+    orig_commit = Session.commit
+
+    def raise_stale(*args, **kwargs):
+        raise StaleDataError("DELETE statement expected to delete 1 row")
+
+    monkeypatch.setattr(Session, "commit", raise_stale)
+    del_res = client.delete(f"/api/transcriptions/{tid}")
+    assert del_res.status_code == 204
+    monkeypatch.setattr(Session, "commit", orig_commit)
+
+

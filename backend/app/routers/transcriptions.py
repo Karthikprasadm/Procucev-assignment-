@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 from app.database import get_db
 from app.models import Transcription
 from app.schemas import TranscriptionCreate, TranscriptionRead, TranscriptionUpdate
@@ -71,8 +73,15 @@ def create_transcription(
         is_bookmarked=payload.is_bookmarked,
     )
     db.add(item)
-    db.commit()
-    db.refresh(item)
+    try:
+        db.commit()
+        db.refresh(item)
+    except (InvalidRequestError, StaleDataError):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transcription not found",
+        )
     return item
 
 
@@ -98,8 +107,15 @@ def update_transcription(
     if payload.is_bookmarked is not None:
         item.is_bookmarked = payload.is_bookmarked
 
-    db.commit()
-    db.refresh(item)
+    try:
+        db.commit()
+        db.refresh(item)
+    except (InvalidRequestError, StaleDataError):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transcription not found",
+        )
     return item
 
 
@@ -115,4 +131,7 @@ def delete_transcription(
             detail="Transcription not found",
         )
     db.delete(item)
-    db.commit()
+    try:
+        db.commit()
+    except StaleDataError:
+        db.rollback()
