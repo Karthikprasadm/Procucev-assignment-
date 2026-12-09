@@ -9,11 +9,9 @@ import {
 import {
   buildWsUrl,
   createTranscription,
-  deleteTranscription,
   fetchTranscriptions,
   synthesizeSpeech,
   Transcription,
-  updateTranscription,
 } from "./api";
 import { MicStreamer } from "./audioRecorder";
 import { DialKnob } from "./DialKnob";
@@ -110,23 +108,11 @@ export default function App() {
   const [loadingList, setLoadingList] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
-  // Edit & playback state
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editText, setEditText] = useState("");
-  const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  // Playback & studio UI state
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [activePopover, setActivePopover] = useState<TopbarPopover>(null);
   const [gainDial, setGainDial] = useState(60);
   const [sensDial, setSensDial] = useState(15);
-
-  // Manual create drawer
-  const [showManualForm, setShowManualForm] = useState(false);
-  const [manualTitle, setManualTitle] = useState("");
-  const [manualText, setManualText] = useState("");
-  const [manualLang, setManualLang] = useState("auto");
 
   const wsRef = useRef<WebSocket | null>(null);
   const micRef = useRef<MicStreamer | null>(null);
@@ -304,79 +290,6 @@ export default function App() {
     }
   };
 
-  const handleManualCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!manualText.trim()) return;
-    try {
-      await createTranscription({
-        title: manualTitle.trim() || "Manual Entry",
-        text: manualText.trim(),
-        language: manualLang,
-      });
-      setManualTitle("");
-      setManualText("");
-      setShowManualForm(false);
-      await loadTranscriptions();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to create entry");
-    }
-  };
-
-  const startEdit = (item: Transcription) => {
-    setEditingId(item.id);
-    setEditTitle(item.title);
-    setEditText(item.text);
-  };
-
-  const saveEdit = async (id: number) => {
-    if (!editTitle.trim() || !editText.trim()) return;
-    try {
-      await updateTranscription(id, {
-        title: editTitle.trim(),
-        text: editText.trim(),
-      });
-      setEditingId(null);
-      await loadTranscriptions();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to update");
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    if (deletingId === id) return;
-    setErrorMsg(null);
-    setDeletingId(id);
-    try {
-      await deleteTranscription(id);
-      setItems((prev) => prev.filter((item) => item.id !== id));
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to delete");
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  const handleToggleBookmark = async (item: Transcription) => {
-    try {
-      const updated = await updateTranscription(item.id, {
-        is_bookmarked: !item.is_bookmarked,
-      });
-      setItems((prev) =>
-        filterLang === "bookmarks" && !updated.is_bookmarked
-          ? prev.filter((entry) => entry.id !== item.id)
-          : prev.map((entry) => (entry.id === item.id ? updated : entry))
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to update bookmark");
-    }
-  };
-
-  const handleCopy = async (id: number, text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1500);
-  };
-
   const handleSpeak = async (key: string, text: string, lang: string = "auto") => {
     if (!text.trim()) return;
     ttsAbortRef.current?.abort();
@@ -425,20 +338,6 @@ export default function App() {
     if (lang === "hi") return "lang-badge is-hi";
     if (lang === "en") return "lang-badge is-en";
     return "lang-badge is-auto";
-  };
-
-  const handleExportAll = () => {
-    if (items.length === 0) return;
-    const content = items
-      .map((i) => `[${i.detected_language || i.language}] ${i.title} (${formatTimer(i.duration_seconds)})\n${i.text}`)
-      .join("\n\n---\n\n");
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "honu-transcripts.txt";
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleDialTick = useCallback(() => {
@@ -683,41 +582,18 @@ export default function App() {
         {/* Right Column: Saved Transcripts */}
         <SavedTranscriptsPanel
           items={items}
+          setItems={setItems}
           hasLoadedOnce={hasLoadedOnce}
           loadingList={loadingList}
           languageOptions={LANGUAGE_OPTIONS}
-          showManualForm={showManualForm}
-          onToggleManualForm={() => setShowManualForm((v) => !v)}
-          onCloseManualForm={() => setShowManualForm(false)}
-          manualTitle={manualTitle}
-          onManualTitleChange={setManualTitle}
-          manualLang={manualLang}
-          onManualLangChange={setManualLang}
-          manualText={manualText}
-          onManualTextChange={setManualText}
-          onManualCreate={handleManualCreate}
-          onExportAll={handleExportAll}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           filterLang={filterLang}
           onFilterLangChange={setFilterLang}
-          editingId={editingId}
-          editTitle={editTitle}
-          onEditTitleChange={setEditTitle}
-          editText={editText}
-          onEditTextChange={setEditText}
-          onStartEdit={startEdit}
-          onSaveEdit={saveEdit}
-          onCancelEdit={() => setEditingId(null)}
-          expandedId={expandedId}
-          onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
+          onRefresh={loadTranscriptions}
           speakingKey={speakingKey}
           onSpeak={handleSpeak}
-          copiedId={copiedId}
-          onCopy={handleCopy}
-          onToggleBookmark={handleToggleBookmark}
-          deletingId={deletingId}
-          onDelete={handleDelete}
+          onError={setErrorMsg}
           badgeClass={badgeClass}
           formatTimer={formatTimer}
         />

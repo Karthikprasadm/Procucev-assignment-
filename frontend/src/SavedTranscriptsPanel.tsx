@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import {
   Bookmark,
   Check,
@@ -11,7 +11,12 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import type { Transcription } from "./api";
+import {
+  createTranscription,
+  deleteTranscription,
+  updateTranscription,
+  type Transcription,
+} from "./api";
 
 const FILTER_TABS = [
   { value: "all", label: "All" },
@@ -28,85 +33,138 @@ interface LanguageOption {
 
 interface SavedTranscriptsPanelProps {
   items: Transcription[];
+  setItems: Dispatch<SetStateAction<Transcription[]>>;
   hasLoadedOnce: boolean;
   loadingList: boolean;
   languageOptions: LanguageOption[];
-  showManualForm: boolean;
-  onToggleManualForm: () => void;
-  onCloseManualForm: () => void;
-  manualTitle: string;
-  onManualTitleChange: (value: string) => void;
-  manualLang: string;
-  onManualLangChange: (value: string) => void;
-  manualText: string;
-  onManualTextChange: (value: string) => void;
-  onManualCreate: (e: FormEvent) => void;
-  onExportAll: () => void;
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
   filterLang: string;
   onFilterLangChange: (value: string) => void;
-  editingId: number | null;
-  editTitle: string;
-  onEditTitleChange: (value: string) => void;
-  editText: string;
-  onEditTextChange: (value: string) => void;
-  onStartEdit: (item: Transcription) => void;
-  onSaveEdit: (id: number) => void;
-  onCancelEdit: () => void;
-  expandedId: number | null;
-  onToggleExpand: (id: number) => void;
+  onRefresh: () => Promise<void>;
   speakingKey: string | null;
   onSpeak: (key: string, text: string, lang?: string) => void;
-  copiedId: number | null;
-  onCopy: (id: number, text: string) => void;
-  onToggleBookmark: (item: Transcription) => void;
-  deletingId: number | null;
-  onDelete: (id: number) => void;
+  onError: (message: string | null) => void;
   badgeClass: (lang: string) => string;
   formatTimer: (seconds: number) => string;
 }
 
 export function SavedTranscriptsPanel({
   items,
+  setItems,
   hasLoadedOnce,
   loadingList,
   languageOptions,
-  showManualForm,
-  onToggleManualForm,
-  onCloseManualForm,
-  manualTitle,
-  onManualTitleChange,
-  manualLang,
-  onManualLangChange,
-  manualText,
-  onManualTextChange,
-  onManualCreate,
-  onExportAll,
   searchQuery,
   onSearchQueryChange,
   filterLang,
   onFilterLangChange,
-  editingId,
-  editTitle,
-  onEditTitleChange,
-  editText,
-  onEditTextChange,
-  onStartEdit,
-  onSaveEdit,
-  onCancelEdit,
-  expandedId,
-  onToggleExpand,
+  onRefresh,
   speakingKey,
   onSpeak,
-  copiedId,
-  onCopy,
-  onToggleBookmark,
-  deletingId,
-  onDelete,
+  onError,
   badgeClass,
   formatTimer,
 }: SavedTranscriptsPanelProps) {
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualText, setManualText] = useState("");
+  const [manualLang, setManualLang] = useState("auto");
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editText, setEditText] = useState("");
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+
+  const handleManualCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!manualText.trim()) return;
+    try {
+      await createTranscription({
+        title: manualTitle.trim() || "Manual Entry",
+        text: manualText.trim(),
+        language: manualLang,
+      });
+      setManualTitle("");
+      setManualText("");
+      setShowManualForm(false);
+      await onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to create entry");
+    }
+  };
+
+  const startEdit = (item: Transcription) => {
+    setEditingId(item.id);
+    setEditTitle(item.title);
+    setEditText(item.text);
+  };
+
+  const saveEdit = async (id: number) => {
+    if (!editTitle.trim() || !editText.trim()) return;
+    try {
+      await updateTranscription(id, {
+        title: editTitle.trim(),
+        text: editText.trim(),
+      });
+      setEditingId(null);
+      await onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to update");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (deletingId === id) return;
+    onError(null);
+    setDeletingId(id);
+    try {
+      await deleteTranscription(id);
+      setItems((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to delete");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleToggleBookmark = async (item: Transcription) => {
+    try {
+      const updated = await updateTranscription(item.id, {
+        is_bookmarked: !item.is_bookmarked,
+      });
+      setItems((prev) =>
+        filterLang === "bookmarks" && !updated.is_bookmarked
+          ? prev.filter((entry) => entry.id !== item.id)
+          : prev.map((entry) => (entry.id === item.id ? updated : entry))
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to update bookmark");
+    }
+  };
+
+  const handleCopy = async (id: number, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const handleExportAll = () => {
+    if (items.length === 0) return;
+    const content = items
+      .map((i) => `[${i.detected_language || i.language}] ${i.title} (${formatTimer(i.duration_seconds)})\n${i.text}`)
+      .join("\n\n---\n\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "honu-transcripts.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section className="panel">
       <div className="panel-head">
@@ -115,14 +173,17 @@ export function SavedTranscriptsPanel({
           <span className="meta-pill">{items.length} total</span>
         </h2>
         <div className="actions-group">
-          <button className="btn btn-secondary btn-icon" onClick={onToggleManualForm}>
+          <button
+            className="btn btn-secondary btn-icon"
+            onClick={() => setShowManualForm((v) => !v)}
+          >
             <Plus size={14} />
             Add Note
           </button>
           <button
             className="btn btn-secondary btn-icon"
             disabled={items.length === 0}
-            onClick={onExportAll}
+            onClick={handleExportAll}
             title="Export transcripts"
           >
             <Download size={14} />
@@ -131,19 +192,19 @@ export function SavedTranscriptsPanel({
       </div>
 
       {showManualForm && (
-        <form onSubmit={onManualCreate} className="manual-drawer">
+        <form onSubmit={handleManualCreate} className="manual-drawer">
           <div className="controls-row" style={{ marginBottom: 8 }}>
             <input
               className="input"
               style={{ flex: 1 }}
               placeholder="Title"
               value={manualTitle}
-              onChange={(e) => onManualTitleChange(e.target.value)}
+              onChange={(e) => setManualTitle(e.target.value)}
             />
             <select
               className="select select-inline"
               value={manualLang}
-              onChange={(e) => onManualLangChange(e.target.value)}
+              onChange={(e) => setManualLang(e.target.value)}
             >
               {languageOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -157,13 +218,17 @@ export function SavedTranscriptsPanel({
             rows={3}
             placeholder="Type or paste transcript text..."
             value={manualText}
-            onChange={(e) => onManualTextChange(e.target.value)}
+            onChange={(e) => setManualText(e.target.value)}
           />
           <div className="controls-row" style={{ marginTop: 10, marginBottom: 0 }}>
             <button type="submit" className="btn btn-primary">
               Save Note
             </button>
-            <button type="button" className="btn btn-secondary" onClick={onCloseManualForm}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowManualForm(false)}
+            >
               Cancel
             </button>
           </div>
@@ -230,18 +295,18 @@ export function SavedTranscriptsPanel({
                     className="input"
                     style={{ marginBottom: 8 }}
                     value={editTitle}
-                    onChange={(e) => onEditTitleChange(e.target.value)}
+                    onChange={(e) => setEditTitle(e.target.value)}
                   />
                   <textarea
                     className="textarea"
                     rows={3}
                     value={editText}
-                    onChange={(e) => onEditTextChange(e.target.value)}
+                    onChange={(e) => setEditText(e.target.value)}
                   />
                   <div className="actions-group" style={{ marginTop: 8 }}>
                     <button
                       className="btn btn-primary btn-icon"
-                      onClick={() => onSaveEdit(item.id)}
+                      onClick={() => saveEdit(item.id)}
                       title="Save changes"
                     >
                       <Check size={14} />
@@ -249,7 +314,7 @@ export function SavedTranscriptsPanel({
                     </button>
                     <button
                       className="btn btn-secondary btn-icon"
-                      onClick={onCancelEdit}
+                      onClick={() => setEditingId(null)}
                       title="Cancel"
                     >
                       <X size={14} />
@@ -308,21 +373,21 @@ export function SavedTranscriptsPanel({
                       </button>
                       <button
                         className="btn btn-secondary btn-icon"
-                        onClick={() => onCopy(item.id, item.text)}
+                        onClick={() => handleCopy(item.id, item.text)}
                         title="Copy text"
                       >
                         {copiedId === item.id ? <Check size={14} /> : <Copy size={14} />}
                       </button>
                       <button
                         className="btn btn-secondary btn-icon"
-                        onClick={() => onStartEdit(item)}
+                        onClick={() => startEdit(item)}
                         title="Edit"
                       >
                         <Edit3 size={14} />
                       </button>
                       <button
                         className="btn btn-secondary btn-icon"
-                        onClick={() => onToggleBookmark(item)}
+                        onClick={() => handleToggleBookmark(item)}
                         title={item.is_bookmarked ? "Remove bookmark" : "Bookmark"}
                       >
                         <Bookmark
@@ -333,7 +398,7 @@ export function SavedTranscriptsPanel({
                       </button>
                       <button
                         className="btn btn-secondary btn-icon"
-                        onClick={() => onDelete(item.id)}
+                        onClick={() => handleDelete(item.id)}
                         disabled={deletingId === item.id}
                         title="Delete"
                       >
@@ -343,7 +408,9 @@ export function SavedTranscriptsPanel({
                     {item.text.length > 140 && (
                       <button
                         className="view-link"
-                        onClick={() => onToggleExpand(item.id)}
+                        onClick={() =>
+                          setExpandedId((cur) => (cur === item.id ? null : item.id))
+                        }
                       >
                         {expandedId === item.id
                           ? "Collapse"
