@@ -1,4 +1,3 @@
-import asyncio
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field, field_validator
 from app.tts_service import tts_service
@@ -18,9 +17,8 @@ class TTSRequest(BaseModel):
 
 @router.post("")
 async def text_to_speech(payload: TTSRequest) -> Response:
-    wav_bytes = await asyncio.to_thread(
-        tts_service.synthesize_wav,
+    audio_bytes, media_type = await tts_service.synthesize_speech_async(
         payload.text,
         payload.language,
     )
-    return Response(content=wav_bytes, media_type="audio/wav")
+    return Response(content=audio_bytes, media_type=media_type)

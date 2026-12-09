@@ -1,9 +1,11 @@
+import asyncio
 import io
 import logging
 import re
 import threading
 import wave
 from pathlib import Path
+import edge_tts
 from piper_tts import PiperVoice
 from piper_tts.download_voices import download_voice
 from app.config import get_settings
@@ -19,6 +21,28 @@ class TTSService:
     def __init__(self) -> None:
         self._voices: dict[str, PiperVoice] = {}
         self._lock = threading.Lock()
+
+    def pick_neural_voice(self, text: str, language: str = "auto") -> str:
+        if _DEVANAGARI_RE.search(text) or language in {"hi", "hinglish"}:
+            return "hi-IN-SwaraNeural"
+        return "en-IN-NeerjaNeural"
+
+    async def synthesize_speech_async(self, text: str, language: str = "auto") -> tuple[bytes, str]:
+        voice = self.pick_neural_voice(text, language)
+        try:
+            comm = edge_tts.Communicate(text, voice)
+            chunks: list[bytes] = []
+            async for msg in comm.stream():
+                if msg.get("type") == "audio" and msg.get("data"):
+                    chunks.append(msg["data"])
+            audio_bytes = b"".join(chunks)
+            if audio_bytes:
+                return audio_bytes, "audio/mpeg"
+        except Exception as exc:
+            logger.warning("Edge Neural TTS failed (%s), falling back to Piper TTS", exc)
+
+        wav_bytes = await asyncio.to_thread(self.synthesize_wav, text, language)
+        return wav_bytes, "audio/wav"
 
     def pick_voice_name(self, text: str, language: str = "auto") -> str:
         settings = get_settings()

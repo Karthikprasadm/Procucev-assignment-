@@ -9,14 +9,16 @@ def test_tts_voice_selection():
     assert tts_service.pick_voice_name("नमस्ते दुनिया", "auto") == "hi_IN-rohan-medium"
     assert tts_service.pick_voice_name("Hello", "hi") == "hi_IN-rohan-medium"
     assert tts_service.pick_voice_name("नमस्ते", "en") == "en_US-lessac-medium"
+    assert tts_service.pick_neural_voice("Hello world", "en") == "en-IN-NeerjaNeural"
+    assert tts_service.pick_neural_voice("नमस्ते I am good", "en") == "hi-IN-SwaraNeural"
+    assert tts_service.pick_neural_voice("Hello", "hinglish") == "hi-IN-SwaraNeural"
 
 
 def test_tts_endpoint_and_validation(monkeypatch):
-    monkeypatch.setattr(
-        tts_service,
-        "synthesize_wav",
-        lambda text, language="auto": b"RIFFfakewav",
-    )
+    async def fake_neural(text: str, language: str = "auto") -> tuple[bytes, str]:
+        return b"ID3fakemp3", "audio/mpeg"
+
+    monkeypatch.setattr(tts_service, "synthesize_speech_async", fake_neural)
 
     with TestClient(app) as client:
         ok_res = client.post(
@@ -24,8 +26,8 @@ def test_tts_endpoint_and_validation(monkeypatch):
             json={"text": "Namaste team", "language": "auto"},
         )
         assert ok_res.status_code == 200
-        assert ok_res.headers["content-type"] == "audio/wav"
-        assert ok_res.content == b"RIFFfakewav"
+        assert ok_res.headers["content-type"] == "audio/mpeg"
+        assert ok_res.content == b"ID3fakemp3"
 
         blank_res = client.post(
             "/api/tts",
