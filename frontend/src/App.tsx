@@ -1,25 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
-  AudioWaveform,
-  Bell,
-  Bookmark,
-  Check,
-  Copy,
-  Download,
-  Edit3,
   Mic,
-  Moon,
-  Plus,
   Save,
-  Search,
-  Settings,
   Square,
-  Sun,
-  Trash2,
-  User,
   Volume2,
-  X,
 } from "lucide-react";
 import {
   buildWsUrl,
@@ -32,19 +17,13 @@ import {
 } from "./api";
 import { MicStreamer } from "./audioRecorder";
 import { DialKnob } from "./DialKnob";
+import { SavedTranscriptsPanel } from "./SavedTranscriptsPanel";
+import { Topbar, type TopbarPopover } from "./Topbar";
 
 const LANGUAGE_OPTIONS = [
   { value: "auto", label: "Auto · Multilingual (Hindi/Eng/Hinglish)" },
   { value: "hi", label: "Hindi (hi)" },
   { value: "en", label: "English (en)" },
-];
-
-const FILTER_TABS = [
-  { value: "all", label: "All" },
-  { value: "hi", label: "Hindi" },
-  { value: "en", label: "English" },
-  { value: "hinglish", label: "Hinglish" },
-  { value: "bookmarks", label: "Bookmarks" },
 ];
 
 function buildWaveWeights(count: number): number[] {
@@ -139,7 +118,7 @@ export default function App() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [activePopover, setActivePopover] = useState<"settings" | "notifications" | "login" | null>(null);
+  const [activePopover, setActivePopover] = useState<TopbarPopover>(null);
   const [userName, setUserName] = useState<string>(() => localStorage.getItem("polyglot_user") || "");
   const [loginDraft, setLoginDraft] = useState("");
   const [gainDial, setGainDial] = useState(60);
@@ -502,125 +481,25 @@ export default function App() {
 
   return (
     <div className="studio-shell">
-      <header className="topbar">
-        <div className="topbar-left">
-          <span className="brand-mark">
-            <AudioWaveform size={22} />
-          </span>
-          <h1 className="brand-name">HONU</h1>
-          <span className="brand-divider">|</span>
-          <span className="brand-sub">Real-Time Speech-to-Text Studio</span>
-        </div>
-
-        <div className="topbar-center">
-          <span
-            className="status-dot"
-            style={{ color: isRecording ? "var(--danger)" : "var(--text-muted)" }}
-          />
-          <span>{statusText}</span>
-        </div>
-
-        <div className="topbar-right">
-          <button
-            className="btn btn-secondary btn-icon"
-            onClick={toggleTheme}
-            aria-label={theme === "light" ? "Switch to dark hardware mode" : "Switch to light hardware mode"}
-            title={theme === "light" ? "Dark mode" : "Light mode"}
-          >
-            {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
-          </button>
-          <button
-            className="btn btn-secondary btn-icon"
-            onClick={() => setActivePopover((p) => (p === "settings" ? null : "settings"))}
-            aria-label="Settings"
-            title="Settings"
-          >
-            <Settings size={15} />
-          </button>
-          <button
-            className="btn btn-secondary btn-icon"
-            onClick={() => setActivePopover((p) => (p === "notifications" ? null : "notifications"))}
-            aria-label="Notifications"
-            title="Notifications"
-          >
-            <Bell size={15} />
-          </button>
-          <button
-            className="avatar-btn"
-            onClick={() => setActivePopover((p) => (p === "login" ? null : "login"))}
-            title={userName ? `Signed in as ${userName}` : "Login"}
-          >
-            <User size={14} />
-            {userName ? userName.slice(0, 2).toUpperCase() : "Login"}
-          </button>
-        </div>
-      </header>
-
-      {activePopover === "settings" && (
-        <div className="header-popover">
-          <div className="panel-head" style={{ marginBottom: 8 }}>
-            <h3 className="panel-title">Studio Settings</h3>
-            <button className="btn btn-secondary btn-icon" onClick={() => setActivePopover(null)}>
-              <X size={14} />
-            </button>
-          </div>
-          <p className="archive-text" style={{ marginBottom: 0 }}>
-            Audio Input: 16 kHz Mono PCM16 &bull; Speech Engine: Faster-Whisper (Multilingual) &bull; Voice Playback: Piper TTS
-          </p>
-        </div>
-      )}
-
-      {activePopover === "notifications" && (
-        <div className="header-popover">
-          <div className="panel-head" style={{ marginBottom: 8 }}>
-            <h3 className="panel-title">Notifications</h3>
-            <button className="btn btn-secondary btn-icon" onClick={() => setActivePopover(null)}>
-              <X size={14} />
-            </button>
-          </div>
-          <p className="archive-text" style={{ marginBottom: 0 }}>
-            {items.length > 0
-              ? `${items.length} saved transcript(s) synced with database.`
-              : "No new notifications. Start recording to create your first transcript."}
-          </p>
-        </div>
-      )}
-
-      {activePopover === "login" && (
-        <form onSubmit={handleLoginSubmit} className="header-popover">
-          <div className="panel-head" style={{ marginBottom: 8 }}>
-            <h3 className="panel-title">{userName ? `Account (${userName})` : "Sign In"}</h3>
-            <button type="button" className="btn btn-secondary btn-icon" onClick={() => setActivePopover(null)}>
-              <X size={14} />
-            </button>
-          </div>
-          <div className="controls-row" style={{ marginBottom: 0 }}>
-            <input
-              className="input"
-              style={{ flex: 1 }}
-              placeholder="Enter display name..."
-              value={loginDraft}
-              onChange={(e) => setLoginDraft(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary">
-              {userName ? "Switch User" : "Login"}
-            </button>
-            {userName && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setUserName("");
-                  localStorage.removeItem("polyglot_user");
-                  setActivePopover(null);
-                }}
-              >
-                Sign out
-              </button>
-            )}
-          </div>
-        </form>
-      )}
+      <Topbar
+        isRecording={isRecording}
+        statusText={statusText}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        activePopover={activePopover}
+        onTogglePopover={(target) => setActivePopover((p) => (p === target ? null : target))}
+        onClosePopover={() => setActivePopover(null)}
+        itemCount={items.length}
+        userName={userName}
+        loginDraft={loginDraft}
+        onLoginDraftChange={setLoginDraft}
+        onLoginSubmit={handleLoginSubmit}
+        onSignOut={() => {
+          setUserName("");
+          localStorage.removeItem("polyglot_user");
+          setActivePopover(null);
+        }}
+      />
 
       {errorMsg && <div className="error-banner">{errorMsg}</div>}
 
@@ -823,280 +702,46 @@ export default function App() {
         </section>
 
         {/* Right Column: Saved Transcripts */}
-        <section className="panel">
-          <div className="panel-head">
-            <h2 className="panel-title">
-              Saved Transcripts{" "}
-              <span className="meta-pill">{items.length} total</span>
-            </h2>
-            <div className="actions-group">
-              <button
-                className="btn btn-secondary btn-icon"
-                onClick={() => setShowManualForm((v) => !v)}
-              >
-                <Plus size={14} />
-                Add Note
-              </button>
-              <button
-                className="btn btn-secondary btn-icon"
-                disabled={items.length === 0}
-                onClick={handleExportAll}
-                title="Export transcripts"
-              >
-                <Download size={14} />
-              </button>
-            </div>
-          </div>
-
-          {showManualForm && (
-            <form onSubmit={handleManualCreate} className="manual-drawer">
-              <div className="controls-row" style={{ marginBottom: 8 }}>
-                <input
-                  className="input"
-                  style={{ flex: 1 }}
-                  placeholder="Title"
-                  value={manualTitle}
-                  onChange={(e) => setManualTitle(e.target.value)}
-                />
-                <select
-                  className="select select-inline"
-                  value={manualLang}
-                  onChange={(e) => setManualLang(e.target.value)}
-                >
-                  {LANGUAGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <textarea
-                className="textarea"
-                rows={3}
-                placeholder="Type or paste transcript text..."
-                value={manualText}
-                onChange={(e) => setManualText(e.target.value)}
-              />
-              <div className="controls-row" style={{ marginTop: 10, marginBottom: 0 }}>
-                <button type="submit" className="btn btn-primary">
-                  Save Note
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowManualForm(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="controls-row" style={{ marginBottom: 10 }}>
-            <div style={{ position: "relative", flex: 1 }}>
-              <Search
-                size={14}
-                style={{
-                  position: "absolute",
-                  left: 11,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "var(--text-subtle)",
-                }}
-              />
-              <input
-                className="input"
-                style={{ paddingLeft: 32 }}
-                placeholder="Search transcripts, titles, or keywords..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="tabs-row" role="tablist" aria-label="Filter by language">
-            {FILTER_TABS.map((tab) => (
-              <button
-                key={tab.value}
-                role="tab"
-                aria-selected={filterLang === tab.value}
-                className={`tab-btn ${filterLang === tab.value ? "is-active" : ""}`}
-                onClick={() => setFilterLang(tab.value)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="archive-list">
-            {!hasLoadedOnce && loadingList ? (
-              <>
-                {[0, 1, 2].map((idx) => (
-                  <div key={idx} className="skeleton-card" aria-hidden="true">
-                    <div className="skeleton-line" style={{ width: "42%", marginBottom: 10 }} />
-                    <div className="skeleton-line" style={{ width: "92%", marginBottom: 6 }} />
-                    <div className="skeleton-line" style={{ width: "70%" }} />
-                  </div>
-                ))}
-              </>
-            ) : items.length === 0 ? (
-              <p className="empty-hint" style={{ padding: "12px 4px" }}>
-                No saved transcripts yet. Record your voice or click Add Note to create one.
-              </p>
-            ) : (
-              items.map((item) => (
-                <article key={item.id} className="archive-card">
-                  {editingId === item.id ? (
-                    <div>
-                      <input
-                        className="input"
-                        style={{ marginBottom: 8 }}
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
-                      />
-                      <textarea
-                        className="textarea"
-                        rows={3}
-                        value={editText}
-                        onChange={(e) => setEditText(e.target.value)}
-                      />
-                      <div className="actions-group" style={{ marginTop: 8 }}>
-                        <button
-                          className="btn btn-primary btn-icon"
-                          onClick={() => saveEdit(item.id)}
-                          title="Save changes"
-                        >
-                          <Check size={14} />
-                          Save
-                        </button>
-                        <button
-                          className="btn btn-secondary btn-icon"
-                          onClick={() => setEditingId(null)}
-                          title="Cancel"
-                        >
-                          <X size={14} />
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="archive-card-head">
-                        <div className="archive-card-left">
-                          <span className={badgeClass(item.detected_language || item.language)}>
-                            {item.detected_language || item.language}
-                          </span>
-                          <span className="archive-time">
-                            {new Date(item.created_at).toLocaleString()}
-                          </span>
-                        </div>
-                        <span className="archive-time">
-                          {formatTimer(item.duration_seconds)}
-                        </span>
-                      </div>
-
-                      <h3 className="archive-title">{item.title}</h3>
-                      <p className="archive-text">
-                        {expandedId === item.id || item.text.length <= 140
-                          ? item.text
-                          : `${item.text.slice(0, 140)}...`}
-                      </p>
-
-                      <div className="archive-actions">
-                        <div className="actions-group">
-                          <button
-                            className="btn btn-secondary btn-icon"
-                            onClick={() =>
-                              handleSpeak(
-                                `item-${item.id}`,
-                                item.text,
-                                item.detected_language || item.language
-                              )
-                            }
-                            title={
-                              speakingKey === `item-${item.id}`
-                                ? "Stop audio"
-                                : "Listen"
-                            }
-                          >
-                            <Volume2
-                              size={14}
-                              color={
-                                speakingKey === `item-${item.id}`
-                                  ? "var(--emerald)"
-                                  : undefined
-                              }
-                            />
-                          </button>
-                          <button
-                            className="btn btn-secondary btn-icon"
-                            onClick={() => handleCopy(item.id, item.text)}
-                            title="Copy text"
-                          >
-                            {copiedId === item.id ? (
-                              <Check size={14} />
-                            ) : (
-                              <Copy size={14} />
-                            )}
-                          </button>
-                          <button
-                            className="btn btn-secondary btn-icon"
-                            onClick={() => startEdit(item)}
-                            title="Edit"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                          <button
-                            className="btn btn-secondary btn-icon"
-                            onClick={() => handleToggleBookmark(item)}
-                            title={item.is_bookmarked ? "Remove bookmark" : "Bookmark"}
-                          >
-                            <Bookmark
-                              size={14}
-                              fill={item.is_bookmarked ? "var(--sky)" : "none"}
-                              color={item.is_bookmarked ? "var(--sky)" : undefined}
-                            />
-                          </button>
-                          <button
-                            className="btn btn-secondary btn-icon"
-                            onClick={() => handleDelete(item.id)}
-                            disabled={deletingId === item.id}
-                            title="Delete"
-                          >
-                            <Trash2 size={14} color="var(--danger)" />
-                          </button>
-                        </div>
-                        {item.text.length > 140 && (
-                          <button
-                            className="view-link"
-                            onClick={() =>
-                              setExpandedId((cur) => (cur === item.id ? null : item.id))
-                            }
-                          >
-                            {expandedId === item.id
-                              ? "Collapse"
-                              : "View Full Transcript"}
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </article>
-              ))
-            )}
-          </div>
-
-          <div className="archive-footer">
-            <span>
-              Showing {items.length} of {items.length} transcripts
-            </span>
-          </div>
-
-          <div className="retro-bottom-spec">
-            <span>HONU V1.0 &bull; STEREO 16-BIT 16KHZ</span>
-            <span>CONNECTED</span>
-          </div>
-        </section>
+        <SavedTranscriptsPanel
+          items={items}
+          hasLoadedOnce={hasLoadedOnce}
+          loadingList={loadingList}
+          languageOptions={LANGUAGE_OPTIONS}
+          showManualForm={showManualForm}
+          onToggleManualForm={() => setShowManualForm((v) => !v)}
+          onCloseManualForm={() => setShowManualForm(false)}
+          manualTitle={manualTitle}
+          onManualTitleChange={setManualTitle}
+          manualLang={manualLang}
+          onManualLangChange={setManualLang}
+          manualText={manualText}
+          onManualTextChange={setManualText}
+          onManualCreate={handleManualCreate}
+          onExportAll={handleExportAll}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          filterLang={filterLang}
+          onFilterLangChange={setFilterLang}
+          editingId={editingId}
+          editTitle={editTitle}
+          onEditTitleChange={setEditTitle}
+          editText={editText}
+          onEditTextChange={setEditText}
+          onStartEdit={startEdit}
+          onSaveEdit={saveEdit}
+          onCancelEdit={() => setEditingId(null)}
+          expandedId={expandedId}
+          onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
+          speakingKey={speakingKey}
+          onSpeak={handleSpeak}
+          copiedId={copiedId}
+          onCopy={handleCopy}
+          onToggleBookmark={handleToggleBookmark}
+          deletingId={deletingId}
+          onDelete={handleDelete}
+          badgeClass={badgeClass}
+          formatTimer={formatTimer}
+        />
       </div>
     </div>
   );
